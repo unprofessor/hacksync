@@ -1,0 +1,34 @@
+# HackSync
+
+Android 10+ display for setting watches and clocks to UTC-derived local time.
+
+## Build
+
+    ./gradlew testDebugUnitTest assembleDebug
+
+Needs JDK 17 and an Android SDK. Without one, push to GitHub: the `apk`
+workflow uploads `app-debug.apk` as an artifact.
+
+## Set a watch
+
+1. Wait for a source with a small error. GNSS needs open sky and precise location.
+2. Stop the second hand at 12 and set the hands to the time shown.
+3. Release as the sweep reaches 12. With sound on, pips at 55-59 lead into a
+   long tone whose *start* is the minute. Use the phone speaker, not Bluetooth.
+
+## Check a watch
+
+Tap as the second hand crosses 12, then at any five-second markers. The app
+shows the mean offset (positive is fast) and its standard error. It covers
+seconds only, and any constant bias in your tapping remains in the mean.
+
+## How it works
+
+- Time is UTC anchored to `elapsedRealtimeNanos()`; the phone's wall clock is
+  only shown for comparison.
+- NTP: four servers, lowest-delay sample of each, majority selection.
+- GNSS: `GnssClock` where the chipset timestamps it, otherwise location fixes.
+- The source with the smaller error wins, unless the two contradict each other,
+  in which case NTP does. Errors grow by 30 ppm between observations.
+- Frames show their expected presentation time (Android 13+; estimated earlier).
+- Tones are placed using `AudioTrack` presentation timestamps.
