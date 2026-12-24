@@ -12,6 +12,7 @@ import android.os.SystemClock;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -20,16 +21,19 @@ import android.widget.TextView;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
+    private static final int GREY = 0xFFBDC1C6, AMBER = 0xFFFFB300;
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final TapMeter meter = new TapMeter();
     private volatile TimeEstimate ntp, gnss, best;
     private NtpSource ntpSource;
     private GnssSource gnssSource;
     private PipPlayer player;
-    private boolean sound;
+    private boolean sound, checking;
     private ClockView clock;
     private TextView status, result;
-    private Button soundButton;
+    private Button soundButton, setTab, checkTab;
+    private LinearLayout setPage, checkPage;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -46,10 +50,22 @@ public final class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.BLACK);
+
+        LinearLayout tabs = new LinearLayout(this);
+        setTab = tab(tabs, "Set", false);
+        checkTab = tab(tabs, "Check", true);
+        root.addView(tabs);
+
+        setPage = page(root);
         clock = new ClockView(this, () -> best);
-        root.addView(clock, new LinearLayout.LayoutParams(-1, 0, 1f));
-        status = label(root, 13);
-        result = label(root, 16);
+        setPage.addView(clock, new LinearLayout.LayoutParams(-1, 0, 1f));
+        status = label(setPage, 13);
+        soundButton = new Button(this);
+        soundButton.setOnClickListener(v -> { sound = !sound; updateSound(); });
+        setPage.addView(soundButton);
+
+        checkPage = page(root);
+        result = label(checkPage, 16);
 
         Button tap = new Button(this);
         tap.setText("Tap as second hand hits 12");
@@ -65,12 +81,8 @@ public final class MainActivity extends Activity {
             }
             return false;
         });
-        root.addView(tap, new LinearLayout.LayoutParams(-1, dp(88)));
-
-        LinearLayout row = new LinearLayout(this);
-        soundButton = new Button(this);
-        soundButton.setText("Sound: off");
-        soundButton.setOnClickListener(v -> { sound = !sound; updateSound(); });
+        // Fills the page so it can be hit without looking away from the watch.
+        checkPage.addView(tap, new LinearLayout.LayoutParams(-1, 0, 1f));
         Button reset = new Button(this);
         reset.setText("Reset taps");
         reset.setOnClickListener(v -> {
@@ -78,9 +90,7 @@ public final class MainActivity extends Activity {
             tap.setText("Tap as second hand hits 12");
             showResult();
         });
-        row.addView(soundButton, new LinearLayout.LayoutParams(0, -2, 1f));
-        row.addView(reset, new LinearLayout.LayoutParams(0, -2, 1f));
-        root.addView(row);
+        checkPage.addView(reset);
         setContentView(root);
         showResult();
 
@@ -104,8 +114,7 @@ public final class MainActivity extends Activity {
             });
             gnssSource.start();
         }
-        clock.start();
-        updateSound();
+        selectTab(checking);
         handler.post(refresh);
     }
 
@@ -120,11 +129,25 @@ public final class MainActivity extends Activity {
 
     private void choose() {
         best = TimeEstimate.choose(ntp, gnss, SystemClock.elapsedRealtimeNanos());
+        showResult();
+    }
+
+    /** The Check tab shows and plays nothing that keeps time, since that biases taps. */
+    private void selectTab(boolean checking) {
+        this.checking = checking;
+        setPage.setVisibility(checking ? View.GONE : View.VISIBLE);
+        checkPage.setVisibility(checking ? View.VISIBLE : View.GONE);
+        setTab.setTextColor(checking ? GREY : AMBER);
+        checkTab.setTextColor(checking ? AMBER : GREY);
+        setTab.setSelected(!checking);
+        checkTab.setSelected(checking);
+        if (checking) clock.stop(); else clock.start();
+        updateSound();
     }
 
     private void updateSound() {
         if (player != null) { player.stop(); player = null; }
-        if (sound) { player = new PipPlayer(() -> best); player.start(); }
+        if (sound && !checking) { player = new PipPlayer(() -> best); player.start(); }
         soundButton.setText(sound ? "Sound: on" : "Sound: off");
     }
 
@@ -152,7 +175,9 @@ public final class MainActivity extends Activity {
     }
 
     private void showResult() {
-        if (meter.count() == 0) {
+        if (best == null) {
+            result.setText("Waiting for a time source");
+        } else if (meter.count() == 0) {
             result.setText("Check a watch: tap below");
         } else if (meter.count() == 1) {
             result.setText(String.format(Locale.ROOT, "Watch %+.2f s, keep tapping", meter.offset()));
@@ -177,10 +202,25 @@ public final class MainActivity extends Activity {
         getWindow().setAttributes(p);
     }
 
+    private Button tab(LinearLayout tabs, String name, boolean checking) {
+        Button b = new Button(this);
+        b.setText(name);
+        b.setOnClickListener(v -> selectTab(checking));
+        tabs.addView(b, new LinearLayout.LayoutParams(0, -2, 1f));
+        return b;
+    }
+
+    private LinearLayout page(LinearLayout root) {
+        LinearLayout p = new LinearLayout(this);
+        p.setOrientation(LinearLayout.VERTICAL);
+        root.addView(p, new LinearLayout.LayoutParams(-1, 0, 1f));
+        return p;
+    }
+
     private TextView label(LinearLayout root, int sp) {
         TextView t = new TextView(this);
         t.setTextSize(sp);
-        t.setTextColor(0xFFBDC1C6);
+        t.setTextColor(GREY);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(8), dp(4), dp(8), dp(4));
         root.addView(t);

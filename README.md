@@ -11,12 +11,17 @@ workflow uploads `app-debug.apk` as an artifact.
 
 ## Set a watch
 
+Use the Set tab.
+
 1. Wait for a source with a small error. GNSS needs open sky and precise location.
 2. Stop the second hand at 12 and set the hands to the time shown.
 3. Release as the sweep reaches 12. With sound on, pips at 55-59 lead into a
    long tone whose *start* is the minute. Use the phone speaker, not Bluetooth.
 
 ## Check a watch
+
+Use the Check tab. It shows no running time and mutes the pips, so only the
+watch guides your taps.
 
 Tap as the second hand crosses 12, then at any five-second markers. The app
 shows the mean offset (positive is fast) and its standard error. It covers
