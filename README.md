@@ -35,5 +35,9 @@ seconds only, and any constant bias in your tapping remains in the mean.
 - GNSS: `GnssClock` where the chipset timestamps it, otherwise location fixes.
 - The source with the smaller error wins, unless the two contradict each other,
   in which case NTP does. Errors grow by 30 ppm between observations.
+- On GNSS, the Set tab plots a 1 PPS signal. It is drawn from the time estimate,
+  not measured from the receiver; each rising edge is the start of a second.
+- On NTP, the Set tab plots each server's offset from the estimate in use, with its
+  error bound. Red marks a server whose bound does not overlap that estimate.
 - Frames show their expected presentation time (Android 13+; estimated earlier).
 - Tones are placed using `AudioTrack` presentation timestamps.

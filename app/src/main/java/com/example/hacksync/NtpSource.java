@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 /** Polls several servers in short bursts and keeps each one's best sample. */
 final class NtpSource implements Runnable {
@@ -14,12 +14,15 @@ final class NtpSource implements Runnable {
     private static final String[] HOSTS = {
         "time.cloudflare.com", "0.pool.ntp.org", "1.pool.ntp.org", "2.pool.ntp.org"
     };
+    /** Short names for HOSTS, in the same order. */
+    static final String[] NAMES = {"cloudflare", "0.pool", "1.pool", "2.pool"};
     private static final int BURST = 4;
 
-    private final Consumer<TimeEstimate> sink;
+    private final BiConsumer<TimeEstimate, TimeEstimate[]> sink;
     private final Thread thread = new Thread(this, "ntp");
 
-    NtpSource(Consumer<TimeEstimate> sink) { this.sink = sink; }
+    /** The sink gets the selected estimate and each server's best, null if it has not replied. */
+    NtpSource(BiConsumer<TimeEstimate, TimeEstimate[]> sink) { this.sink = sink; }
 
     void start() { thread.start(); }
     void stop() { thread.interrupt(); }
@@ -56,7 +59,7 @@ final class NtpSource implements Runnable {
             for (TimeEstimate e : best) if (e != null) got.add(e);
             TimeEstimate chosen = Ntp.select(got, SystemClock.elapsedRealtimeNanos());
             if (chosen != null) {
-                sink.accept(chosen);
+                sink.accept(chosen, best.clone());
                 ok = true;
             }
         }
