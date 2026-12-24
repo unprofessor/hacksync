@@ -21,8 +21,7 @@ precisely as is reasonable. It never sets the system clock.
 
 1. Install with `adb install -r app/build/outputs/apk/debug/app-debug.apk` and
    work through the list below.
-2. Ask before creating a remote or pushing. GitHub reads workflows only from
-   the repository root, so `.github` must sit there for `apk` to run.
+2. Ask before creating a remote or pushing.
 
 ## Check on the phone
 
