@@ -1,4 +1,4 @@
-package com.example.hacksync;
+package com.columnzero.hacksync;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -1,4 +1,4 @@
-package com.example.hacksync;
+package com.columnzero.hacksync;
 
 import android.content.Context;
 import android.graphics.Canvas;

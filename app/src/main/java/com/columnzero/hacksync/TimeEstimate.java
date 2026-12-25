@@ -1,4 +1,4 @@
-package com.example.hacksync;
+package com.columnzero.hacksync;
 
 /**
  * One observation tying UTC to the phone's monotonic clock

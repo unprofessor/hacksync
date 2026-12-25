@@ -1,4 +1,4 @@
-package com.example.hacksync;
+package com.columnzero.hacksync;
 
 /**
  * Measures watch error by averaging taps. The first tap is made as the second

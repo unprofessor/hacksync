@@ -1,4 +1,4 @@
-package com.example.hacksync;
+package com.columnzero.hacksync;
 
 import android.Manifest;
 import android.app.Activity;

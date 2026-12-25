@@ -1,4 +1,4 @@
-package com.example.hacksync;
+package com.columnzero.hacksync;
 
 /** The audible signal as a pure function of UTC, so every sample lands on time. */
 final class Pips {

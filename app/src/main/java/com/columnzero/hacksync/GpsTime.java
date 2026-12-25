@@ -1,4 +1,4 @@
-package com.example.hacksync;
+package com.columnzero.hacksync;
 
 final class GpsTime {
     /** 1980-01-06T00:00:00Z */
