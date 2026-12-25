@@ -2,6 +2,16 @@
 
 Android 10+ display for setting watches and clocks to UTC-derived local time.
 
+<p>
+  <img src="docs/set.png" width="200" alt="Set tab: a seconds dial with a countdown, the time, and each NTP server's offset">
+  <img src="docs/gnss.png" width="200" alt="Set tab on GNSS: the signal strength of each satellite, by constellation">
+  <img src="docs/pips.png" width="200" alt="Set tab with sound on, four seconds before the minute">
+  <img src="docs/check.png" width="200" alt="Check tab: a watch measured 2.969 s fast over 12 taps">
+</p>
+
+Left to right: setting a watch on NTP and on GNSS, the last seconds before the
+minute with sound on, and checking a watch.
+
 ## Build
 
     ./gradlew testDebugUnitTest assembleDebug
