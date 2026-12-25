@@ -38,6 +38,7 @@ final class ClockView extends View {
     private final Choreographer choreographer = Choreographer.getInstance();
     private Object vsync; // Choreographer.VsyncCallback, API 33+
     private boolean running, checking;
+    private String tapSource = "";
     private long presentElapsed;
 
     private final Choreographer.FrameCallback legacy = new Choreographer.FrameCallback() {
@@ -77,6 +78,13 @@ final class ClockView extends View {
 
     void setChecking(boolean checking) {
         this.checking = checking;
+        invalidate();
+    }
+
+    /** Shows the error of the source that timed the last tap. Fixed until the next one. */
+    void tapped(TimeEstimate used, long elapsed) {
+        tapSource = String.format(Locale.ROOT, "%s \u00b1 %.1f ms", used.source,
+                used.errAt(elapsed) / 1e6);
         invalidate();
     }
 
@@ -180,6 +188,7 @@ final class ClockView extends View {
         text(c, value, cx, cy + r * 0.05f, r * 0.24f, n == 0 ? GREY : WHITE);
         text(c, n < 2 ? "seconds" : String.format(Locale.ROOT, "\u00b1 %.3f s", err),
                 cx, cy + r * 0.24f, r * 0.11f, GREY);
+        if (n > 0) text(c, tapSource, cx, cy + r * 0.4f, r * 0.085f, GREY);
         String caption = !ready ? "Waiting for a time source"
                 : n == 0 ? "+ is fast, \u2212 is slow"
                 : (offset < 0 ? "Slow, " : "Fast, ") + n + (n == 1 ? " tap, keep tapping" : " taps");

@@ -26,6 +26,7 @@ watch guides your taps.
 Tap as the second hand crosses 12, then at any five-second markers. The app
 shows the mean offset (positive is fast) and its standard error, on a dial
 running from -30 to +30 s with zero at the top. It covers seconds only, and any constant bias in your tapping remains in the mean.
+The time source's own error is listed below it and is not part of the standard error.
 
 ## How it works
 

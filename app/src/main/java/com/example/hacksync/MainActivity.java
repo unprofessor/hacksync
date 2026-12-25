@@ -102,7 +102,7 @@ public final class MainActivity extends Activity {
                         + SystemClock.elapsedRealtimeNanos() - System.nanoTime();
                 meter.tap(e.utcAt(elapsed));
                 tap.setText("Tap at any 5-second marker");
-                clock.invalidate();
+                clock.tapped(e, elapsed);
             }
             return false;
         });
