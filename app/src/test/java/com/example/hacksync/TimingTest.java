@@ -112,13 +112,14 @@ public class TimingTest {
 
     @Test public void tapsAverageOutJitter() {
         Random random = new Random(1);
-        for (double truth : new double[] {-12.3, -0.4, 0, 0.7, 29.0}) {
+        for (double truth : new double[] {-12.3, -0.4, 0, 0.7, 29.0, 29.99, 30, -29.99}) {
             TapMeter m = new TapMeter();
             for (int i = 0; i < 25; i++) {
                 double watch = 600 + 5 * i;
                 m.tap((long) ((watch - truth + 0.04 * random.nextGaussian()) * 1e9));
             }
-            assertEquals(truth, m.offset(), 0.03);
+            assertEquals(0, Math.IEEEremainder(truth - m.offset(), 60), 0.03);
+            assertTrue(Math.abs(m.offset()) <= 30);
             assertEquals(0.008, m.standardError(), 0.004);
         }
     }

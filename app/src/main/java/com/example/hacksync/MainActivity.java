@@ -23,6 +23,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
+import android.widget.Space;
 import android.widget.TextView;
 
 import java.util.Locale;
@@ -39,10 +40,10 @@ public final class MainActivity extends Activity {
     private PipPlayer player;
     private boolean sound, checking;
     private ClockView clock;
-    private TextView status, result;
+    private TextView status;
     private ImageButton soundButton;
     private Button setTab, checkTab;
-    private LinearLayout setPage, checkPage;
+    private LinearLayout checkKeys;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -65,20 +66,31 @@ public final class MainActivity extends Activity {
         checkTab = tab(tabs, "Check", true);
         root.addView(tabs);
 
-        setPage = page(root);
-        clock = new ClockView(this, () -> best, () -> servers);
+        clock = new ClockView(this, () -> best, () -> servers, meter);
         soundButton = new ImageButton(this);
         soundButton.setOnClickListener(v -> { sound = !sound; updateSound(); });
-        // The round dial leaves this corner of the clock empty.
-        FrameLayout face = new FrameLayout(this);
-        face.addView(clock);
-        face.addView(soundButton, new FrameLayout.LayoutParams(dp(56), dp(56),
-                Gravity.TOP | Gravity.RIGHT));
-        setPage.addView(face, new LinearLayout.LayoutParams(-1, 0, 1f));
-        status = label(setPage, 13);
 
-        checkPage = page(root);
-        result = label(checkPage, 16);
+        // Both tabs share this layout, so the dial does not move between them.
+        LinearLayout readout = new LinearLayout(this);
+        readout.setOrientation(LinearLayout.VERTICAL);
+        readout.addView(clock, new LinearLayout.LayoutParams(-1, 0, 1f));
+        status = label(readout, 13);
+        status.setLines(4);
+
+        // The dial ends above 58% of the height; the Check keys take the rest.
+        checkKeys = new LinearLayout(this);
+        checkKeys.setOrientation(LinearLayout.VERTICAL);
+        checkKeys.addView(new Space(this), new LinearLayout.LayoutParams(-1, 0, 58f));
+        LinearLayout keys = new LinearLayout(this);
+        keys.setOrientation(LinearLayout.VERTICAL);
+        checkKeys.addView(keys, new LinearLayout.LayoutParams(-1, 0, 42f));
+
+        FrameLayout page = new FrameLayout(this);
+        page.addView(readout);
+        page.addView(soundButton, new FrameLayout.LayoutParams(dp(56), dp(56),
+                Gravity.TOP | Gravity.RIGHT));
+        page.addView(checkKeys);
+        root.addView(page, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         Button tap = button();
         tap.setText("Tap as second hand hits 12");
@@ -90,22 +102,20 @@ public final class MainActivity extends Activity {
                         + SystemClock.elapsedRealtimeNanos() - System.nanoTime();
                 meter.tap(e.utcAt(elapsed));
                 tap.setText("Tap at any 5-second marker");
-                showResult();
+                clock.invalidate();
             }
             return false;
         });
-        // Fills the page so it can be hit without looking away from the watch.
-        checkPage.addView(tap, new LinearLayout.LayoutParams(-1, 0, 1f));
+        keys.addView(tap, new LinearLayout.LayoutParams(-1, 0, 1f));
         Button reset = button();
         reset.setText("Reset taps");
         reset.setOnClickListener(v -> {
             meter.reset();
             tap.setText("Tap as second hand hits 12");
-            showResult();
+            clock.invalidate();
         });
-        checkPage.addView(reset);
+        keys.addView(reset);
         setContentView(root);
-        showResult();
 
         if (!hasLocation()) {
             requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION,
@@ -143,14 +153,16 @@ public final class MainActivity extends Activity {
 
     private void choose() {
         best = TimeEstimate.choose(ntp, gnss, SystemClock.elapsedRealtimeNanos());
-        showResult();
+        clock.invalidate();
     }
 
     /** The Check tab shows and plays nothing that keeps time, since that biases taps. */
     private void selectTab(boolean checking) {
         this.checking = checking;
-        setPage.setVisibility(checking ? View.GONE : View.VISIBLE);
-        checkPage.setVisibility(checking ? View.VISIBLE : View.GONE);
+        clock.setChecking(checking);
+        status.setVisibility(checking ? View.INVISIBLE : View.VISIBLE);
+        soundButton.setVisibility(checking ? View.GONE : View.VISIBLE);
+        checkKeys.setVisibility(checking ? View.VISIBLE : View.GONE);
         style(setTab, !checking);
         style(checkTab, checking);
         setTab.setSelected(!checking);
@@ -189,19 +201,6 @@ public final class MainActivity extends Activity {
 
     private static String describe(TimeEstimate e, long now) {
         return e == null ? "\u2014" : String.format(Locale.ROOT, "\u00b1%.1f ms", e.errAt(now) / 1e6);
-    }
-
-    private void showResult() {
-        if (best == null) {
-            result.setText("Waiting for a time source");
-        } else if (meter.count() == 0) {
-            result.setText("Check a watch: tap below");
-        } else if (meter.count() == 1) {
-            result.setText(String.format(Locale.ROOT, "Watch %+.2f s, keep tapping", meter.offset()));
-        } else {
-            result.setText(String.format(Locale.ROOT, "Watch %+.3f s \u00b1 %.3f (%d taps)",
-                    meter.offset(), meter.standardError(), meter.count()));
-        }
     }
 
     private boolean hasLocation() {
@@ -248,13 +247,6 @@ public final class MainActivity extends Activity {
         key.setCornerRadius(dp(4));
         return new RippleDrawable(ColorStateList.valueOf(0x60FFFFFF),
                 new InsetDrawable(key, dp(4)), null);
-    }
-
-    private LinearLayout page(LinearLayout root) {
-        LinearLayout p = new LinearLayout(this);
-        p.setOrientation(LinearLayout.VERTICAL);
-        root.addView(p, new LinearLayout.LayoutParams(-1, 0, 1f));
-        return p;
     }
 
     private TextView label(LinearLayout root, int sp) {

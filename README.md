@@ -24,8 +24,8 @@ Use the Check tab. It shows no running time and mutes the pips, so only the
 watch guides your taps.
 
 Tap as the second hand crosses 12, then at any five-second markers. The app
-shows the mean offset (positive is fast) and its standard error. It covers
-seconds only, and any constant bias in your tapping remains in the mean.
+shows the mean offset (positive is fast) and its standard error, on a dial
+running from -30 to +30 s with zero at the top. It covers seconds only, and any constant bias in your tapping remains in the mean.
 
 ## How it works
 
