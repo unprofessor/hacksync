@@ -9,6 +9,17 @@ Android 10+ display for setting watches and clocks to UTC-derived local time.
 Needs JDK 17 and an Android SDK. Without one, push to GitHub: the `apk`
 workflow uploads `app-debug.apk` as an artifact.
 
+## Release
+
+Raise `versionCode` and `versionName` in `app/build.gradle`, commit, then push a
+matching tag:
+
+    git tag v0.1 && git push origin v0.1
+
+The `release` workflow builds a signed APK and publishes it as a GitHub release.
+It reads the signing key from two repository secrets: `KEYSTORE_BASE64`, a
+base64 PKCS12 keystore holding a key named `hacksync`, and `KEYSTORE_PASSWORD`.
+
 ## Set a watch
 
 Use the Set tab.
@@ -44,3 +55,7 @@ The time source's own error is listed below it and is not part of the standard e
   error bound. Red marks a server whose bound does not overlap that estimate.
 - Frames show their expected presentation time (Android 13+; estimated earlier).
 - Tones are placed using `AudioTrack` presentation timestamps.
+
+## License
+
+[MIT](LICENSE)
