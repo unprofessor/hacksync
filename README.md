@@ -14,7 +14,7 @@ workflow uploads `app-debug.apk` as an artifact.
 Raise `versionCode` and `versionName` in `app/build.gradle`, commit, then push a
 matching tag:
 
-    git tag v0.1 && git push origin v0.1
+    git tag v0.1.0 && git push origin v0.1.0
 
 The `release` workflow builds a signed APK and publishes it as a GitHub release.
 It reads the signing key from two repository secrets: `KEYSTORE_BASE64`, a
