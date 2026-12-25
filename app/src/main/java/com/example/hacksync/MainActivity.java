@@ -26,6 +26,8 @@ import android.widget.LinearLayout;
 import android.widget.Space;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
@@ -34,7 +36,9 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final TapMeter meter = new TapMeter();
     private volatile TimeEstimate ntp, gnss, best;
-    private TimeEstimate[] servers; // the replies behind ntp
+    // The replies behind ntp.
+    private TimeEstimate[] servers = new TimeEstimate[NtpSource.NAMES.length];
+    private List<Satellite> sky = new ArrayList<>();
     private NtpSource ntpSource;
     private GnssSource gnssSource;
     private PipPlayer player;
@@ -66,7 +70,7 @@ public final class MainActivity extends Activity {
         checkTab = tab(tabs, "Check", true);
         root.addView(tabs);
 
-        clock = new ClockView(this, () -> best, () -> servers, meter);
+        clock = new ClockView(this, () -> best, () -> servers, () -> sky, meter);
         soundButton = new ImageButton(this);
         soundButton.setOnClickListener(v -> { sound = !sound; updateSound(); });
 
@@ -135,7 +139,7 @@ public final class MainActivity extends Activity {
             gnssSource = new GnssSource(getSystemService(LocationManager.class), e -> {
                 gnss = TimeEstimate.better(gnss, e, SystemClock.elapsedRealtimeNanos());
                 choose();
-            });
+            }, satellites -> sky = satellites);
             gnssSource.start();
         }
         selectTab(checking);

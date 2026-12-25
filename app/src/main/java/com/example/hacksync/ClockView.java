@@ -4,16 +4,19 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.location.GnssStatus;
 import android.os.Build;
 import android.os.SystemClock;
 import android.text.format.DateFormat;
 import android.view.Choreographer;
+import android.view.MotionEvent;
 import android.view.View;
 
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
@@ -26,19 +29,27 @@ final class ClockView extends View {
     private static final int WHITE = 0xFFFFFFFF, GREY = 0xFF9AA0A6, AMBER = 0xFFFFB300,
             GRID = 0xFF2A3238, TRACE = 0xFF5CE68A, FAULT = 0xFFFF6B5E;
     private static final long SECOND = 1_000_000_000L;
-    private static final int PLOT_SECONDS = 5;
-    private static final long PULSE = 100_000_000L;
+    private static final int MIN_DBHZ = 10, MAX_DBHZ = 50;
+    private static final float NOTE = 6.4f; // width of a plot's right-hand notes, in text sizes
+    // SBAS and the regional systems are left out: they add little to a fix.
+    private static final int[] CONSTELLATIONS = {GnssStatus.CONSTELLATION_GPS,
+            GnssStatus.CONSTELLATION_GALILEO, GnssStatus.CONSTELLATION_GLONASS,
+            GnssStatus.CONSTELLATION_BEIDOU};
+    private static final String[] CONSTELLATION_NAMES = {"GPS", "Galileo", "GLONASS", "BeiDou"};
     private static final int[] MS_PER_DIV = {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000};
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Supplier<TimeEstimate> time;
     private final Supplier<TimeEstimate[]> servers;
+    private final Supplier<List<Satellite>> sky;
     private final TapMeter meter;
     private final DateTimeFormatter clock, minute;
     private final Choreographer choreographer = Choreographer.getInstance();
     private Object vsync; // Choreographer.VsyncCallback, API 33+
     private boolean running, checking;
     private String tapSource = "";
+    private Boolean gnssPlot; // null until chosen: follow the source in use
+    private float plotTop = Float.MAX_VALUE;
     private long presentElapsed;
 
     private final Choreographer.FrameCallback legacy = new Choreographer.FrameCallback() {
@@ -52,10 +63,11 @@ final class ClockView extends View {
     };
 
     ClockView(Context context, Supplier<TimeEstimate> time, Supplier<TimeEstimate[]> servers,
-            TapMeter meter) {
+            Supplier<List<Satellite>> sky, TapMeter meter) {
         super(context);
         this.time = time;
         this.servers = servers;
+        this.sky = sky;
         this.meter = meter;
         boolean h24 = DateFormat.is24HourFormat(context);
         clock = DateTimeFormatter.ofPattern(h24 ? "HH:mm:ss" : "h:mm:ss", Locale.ROOT);
@@ -87,6 +99,28 @@ final class ClockView extends View {
                 used.errAt(elapsed) / 1e6);
         invalidate();
     }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        if (checking || event.getY() < plotTop) return false;
+        if (event.getActionMasked() == MotionEvent.ACTION_UP) performClick();
+        return true;
+    }
+
+    /** Swaps the plot. */
+    @Override public boolean performClick() {
+        super.performClick();
+        TimeEstimate e = time.get();
+        if (checking || e == null) return false;
+        gnssPlot = !showsGnss(e);
+        invalidate();
+        return true;
+    }
+
+    private boolean showsGnss(TimeEstimate used) {
+        return gnssPlot != null ? gnssPlot : isGnss(used);
+    }
+
+    private static boolean isGnss(TimeEstimate e) { return e.source.startsWith("GNSS"); }
 
     private void frame(long presentMonotonic) {
         presentElapsed = presentMonotonic + SystemClock.elapsedRealtimeNanos() - System.nanoTime();
@@ -137,8 +171,9 @@ final class ClockView extends View {
                 cx, y + h * 0.06f, w * 0.055f, AMBER);
         text(c, "Release as the sweep reaches 12", cx, y + h * 0.105f, w * 0.04f, GREY);
 
-        if (e.source.startsWith("GNSS")) {
-            pps(c, utc, e.source, w * 0.04f, y + h * 0.13f, w * 0.96f, h * 0.99f);
+        plotTop = y + h * 0.12f;
+        if (showsGnss(e)) {
+            satellites(c, sky.get(), w * 0.04f, y + h * 0.13f, w * 0.96f, h * 0.99f);
         } else {
             comparison(c, e, servers.get(), w * 0.04f, y + h * 0.13f, w * 0.96f, h * 0.99f);
         }
@@ -212,22 +247,13 @@ final class ClockView extends View {
             if (reach <= 4e6 * ms) break;
         }
 
-        paint.setTextAlign(Paint.Align.LEFT);
-        text(c, "NTP  offset from used", left, top + size, size, TRACE);
-        paint.setTextAlign(Paint.Align.RIGHT);
-        text(c, perDiv + " ms/div", right, top + size, size, GREY);
+        header(c, false, "offset from " + (isGnss(used) ? "GNSS" : "used"), perDiv + " ms/div", left, top, right);
         top += size * 1.6f;
 
-        float x0 = left + size * 7, x1 = right - size * 5.5f, mid = (x0 + x1) / 2;
-        paint.setStrokeWidth(2);
-        for (int i = 0; i <= 8; i++) {
-            float x = x0 + (x1 - x0) * i / 8;
-            paint.setColor(i == 4 ? GREY : GRID);
-            c.drawLine(x, top, x, bottom, paint);
-        }
-        paint.setColor(GRID);
-        c.drawLine(x0, top, x1, top, paint);
-        c.drawLine(x0, bottom, x1, bottom, paint);
+        float x0 = left + size * 7, x1 = right - size * NOTE, mid = (x0 + x1) / 2;
+        grid(c, x0, top, x1, bottom);
+        paint.setColor(GREY);
+        c.drawLine(mid, top, mid, bottom, paint);
 
         float row = (bottom - top) / samples.length, cap = row * 0.2f;
         double perNano = (x1 - x0) / (8e6 * perDiv);
@@ -263,40 +289,66 @@ final class ClockView extends View {
         return (float) Math.max(min, Math.min(max, x));
     }
 
-    /** A 1 PPS signal drawn from the time estimate, like a scope in roll mode: now is at the right. */
-    private void pps(Canvas c, long utc, String source, float left, float top, float right, float bottom) {
+    /** Each satellite's signal strength, a row per constellation. Green ones are in the fix. */
+    private void satellites(Canvas c, List<Satellite> all,
+            float left, float top, float right, float bottom) {
+        float size = getWidth() * 0.03f;
+        header(c, true, "signal per satellite", MIN_DBHZ + "\u2013" + MAX_DBHZ + " dB-Hz",
+                left, top, right);
+        top += size * 1.6f;
+        float x0 = left + size * 7, x1 = right - size * NOTE;
+        grid(c, x0, top, x1, bottom);
+
+        float row = (bottom - top) / CONSTELLATIONS.length, dot = getWidth() * 0.008f;
+        float perDb = (x1 - x0) / (MAX_DBHZ - MIN_DBHZ);
+        for (int i = 0; i < CONSTELLATIONS.length; i++) {
+            List<Satellite> sats = Satellite.in(all, CONSTELLATIONS[i]);
+            float y = top + row * (i + 0.5f), min = x1, max = x0;
+            int used = 0;
+            for (Satellite s : sats) {
+                float x = clamp(x0 + (s.dbHz - MIN_DBHZ) * perDb, x0, x1);
+                min = Math.min(min, x);
+                max = Math.max(max, x);
+                if (s.used) used++;
+            }
+            int color = sats.isEmpty() ? GREY : used == 0 ? WHITE : TRACE;
+            paint.setTextAlign(Paint.Align.LEFT);
+            text(c, CONSTELLATION_NAMES[i], left, y + size * 0.35f, size, color);
+            paint.setTextAlign(Paint.Align.RIGHT);
+            text(c, sats.isEmpty() ? "none" : used + "/" + sats.size() + " used",
+                    right, y + size * 0.35f, size, color);
+            if (sats.isEmpty()) continue;
+            paint.setColor(GREY);
+            paint.setStrokeWidth(2);
+            c.drawLine(min, y, max, y, paint);
+            for (Satellite s : sats) {
+                paint.setColor(s.used ? TRACE : WHITE);
+                c.drawCircle(clamp(x0 + (s.dbHz - MIN_DBHZ) * perDb, x0, x1), y, dot, paint);
+            }
+        }
+    }
+
+    /** Names both plots, the one shown in green, so it is clear there is another to tap for. */
+    private void header(Canvas c, boolean gnss, String title, String scale,
+            float left, float top, float right) {
         float size = getWidth() * 0.03f;
         paint.setTextAlign(Paint.Align.LEFT);
-        text(c, "1 PPS  " + source, left, top + size, size, TRACE);
+        text(c, "NTP", left, top + size, size, gnss ? GREY : TRACE);
+        text(c, "GNSS", left + size * 2.6f, top + size, size, gnss ? TRACE : GREY);
+        text(c, title, left + size * 7, top + size, size, WHITE);
         paint.setTextAlign(Paint.Align.RIGHT);
-        text(c, "1 s/div", right, top + size, size, GREY);
-        top += size * 1.6f;
+        text(c, scale, right, top + size, size, GREY);
+    }
 
+    private void grid(Canvas c, float left, float top, float right, float bottom) {
         paint.setColor(GRID);
         paint.setStrokeWidth(2);
-        for (int i = 0; i <= PLOT_SECONDS; i++) {
-            float x = left + (right - left) * i / PLOT_SECONDS;
+        for (int i = 0; i <= 8; i++) {
+            float x = left + (right - left) * i / 8;
             c.drawLine(x, top, x, bottom, paint);
         }
-        for (int i = 0; i <= 4; i++) {
-            float y = top + (bottom - top) * i / 4;
-            c.drawLine(left, y, right, y, paint);
-        }
-
-        float high = top + (bottom - top) / 4, low = bottom - (bottom - top) / 4;
-        float perNano = (right - left) / (PLOT_SECONDS * SECOND);
-        paint.setColor(TRACE);
-        paint.setStrokeWidth(getWidth() * 0.004f);
-        long second = Math.floorDiv(utc, SECOND) * SECOND;
-        for (int i = 0; i <= PLOT_SECONDS; i++) {
-            float rise = right - (utc - second + i * SECOND) * perNano;
-            float fall = Math.min(right, rise + PULSE * perNano);
-            float next = Math.min(right, rise + SECOND * perNano);
-            if (rise >= left) c.drawLine(rise, low, rise, high, paint);
-            if (fall > left) c.drawLine(Math.max(left, rise), high, fall, high, paint);
-            if (fall > left && fall < right) c.drawLine(fall, high, fall, low, paint);
-            if (next > left) c.drawLine(Math.max(left, fall), low, next, low, paint);
-        }
+        c.drawLine(left, top, right, top, paint);
+        c.drawLine(left, bottom, right, bottom, paint);
     }
 
     private void line(Canvas c, float cx, float cy, double degrees, float from, float to) {

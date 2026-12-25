@@ -9,7 +9,9 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.nio.ByteBuffer;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 
 public class TimingTest {
@@ -81,6 +83,18 @@ public class TimingTest {
         long gps = 2400L * 604_800 * S;
         long want = Instant.parse("2026-01-03T23:59:42Z").getEpochSecond() * S;
         assertEquals(want, GpsTime.toUnixNanos(5 * S, 5 * S - gps, 0.0, 18));
+    }
+
+    @Test public void satelliteSignalsMerge() {
+        List<Satellite> list = new ArrayList<>();
+        Satellite.add(list, new Satellite(1, 5, 41, false)); // L1
+        Satellite.add(list, new Satellite(6, 5, 30, false)); // same number, other constellation
+        Satellite.add(list, new Satellite(1, 5, 36, true));  // L5
+        Satellite.add(list, new Satellite(1, 9, 0, false));  // not received
+        assertEquals(2, list.size());
+        Satellite s = Satellite.in(list, 1).get(0);
+        assertEquals(41, s.dbHz, 0);
+        assertTrue(s.used);
     }
 
     @Test public void estimateAges() {
